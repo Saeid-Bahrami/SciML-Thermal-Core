@@ -117,18 +117,20 @@ The companion microservice ([HVAC_Surrogate_Project](https://github.com/Saeid-Ba
 ## 5. Repository Structure
 
 ```text
-SciML-Thermo-Fluid/                 # Numerical Solver & FNO Training Pipeline
-├── generate_parametric_cfd.py      # Vectorized 2D laminar Navier-Stokes/energy LHS dataset generator
-├── train_fno.py                    # PyTorch FNO-2D training script & pickle-free .npz exporter
-└── README.md                       # Governing equations, numerical setup & training documentation
-
-Companion Deployment Repository:
-HVAC_Surrogate_Project/             # Cloud Inference Microservice
-├── app.py                          # FastAPI REST endpoint with RAM-cached inference
-├── Dockerfile                      # CPU-optimized container specification
-├── requirements.txt                # Pinned runtime dependencies
-├── weights_real_v2.npz             # Compressed FNO-2D weight archive
-└── README.md                       # Deployment notes & live inference link
+github.com/Saeid-Bahrami/
+├── SciML-Thermo-Fluid/                 # Numerical Solvers, Diagnostics & FNO Training Pipeline
+│   ├── generate_parametric_cfd.py      # Vectorized 2D Navier-Stokes/energy solver & LHS dataset generator
+│   ├── train_fno.py                    # PyTorch FNO-2D training script & NumPy weight exporter
+│   ├── physics_audit.py                # Continuity and boundary-condition residual diagnostics
+│   ├── lid_driven_cavity_solver.py     # 2D incompressible Lid-Driven Cavity solver (Chorin projection)
+│   └── README.md                       # Governing equations, numerical setup & training documentation
+│
+└── HVAC_Surrogate_Project/             # Cloud Inference Microservice
+    ├── app.py                          # FastAPI REST endpoint for real-time FNO inference
+    ├── Dockerfile                      # CPU-optimized container specification
+    ├── requirements.txt                # Pinned runtime dependencies
+    ├── weights_real_v2.npz             # Compressed NumPy weight archive (pickle-free)
+    └── README.md                       # Deployment setup & live web interface link
 ```
 
 ---
