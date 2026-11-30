@@ -1,108 +1,102 @@
 <div align="center">
 
-<!-- Banner Image with Link -->
-[![Real-Time SciML Surrogate Banner](banner2.jpg)](https://saeidbahrami.com/AI-CFDLab.php)
+[![Real-Time SciML Surrogate Banner](banner2.jpg)](https://saeidbahrami.com/AI-CFDLab)
 
-<!-- Badges -->
-[![Live Interactive Demo](https://img.shields.io/badge/Live_Demo-saeidbahrami.com-0055ff?style=for-the-badge&logo=googlechrome&logoColor=white)](https://saeidbahrami.com/AI-CFDLab.php)
-[![API Microservice](https://img.shields.io/badge/FastAPI-PyTorch%20CPU%20Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://saeidbahrami.com/AI-CFDLab.php)
+[![Live Interactive Demo](https://img.shields.io/badge/Live_Demo-AI--CFDLab-0055ff?style=for-the-badge&logo=googlechrome&logoColor=white)](https://saeidbahrami.com/AI-CFDLab)
+[![Inference Microservice](https://img.shields.io/badge/FastAPI-PyTorch%20CPU%20Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://github.com/Saeid-Bahrami/HVAC_Surrogate_Project)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 
-*Developed by **Saeid Bahrami Eynolghasi** | Computational Fluid Dynamics & SciML Researcher*
+*Developed by **Saeid Bahrami Eynolghasi** | Scientific Machine Learning (SciML) & CFD Researcher*
 
 ---
 
-###  [Click Here to Run the Live Zero-Install Interactive CFD Simulation](https://saeidbahrami.com/AI-CFDLab.php)
-*Explore real-time fluid velocity and temperature fields directly in your browser without local installation.*
+### [Launch the Live Browser Interface (AI-CFDLab)](https://saeidbahrami.com/AI-CFDLab)
+
+*Inspect coupled velocity and temperature predictions interactively in your browser without local installation.*
 
 ---
 
 </div>
 
-##  Notice on Repository Scope & Live Testing
+## Repository Scope & Live Evaluation
 
-> **Test the Live Dashboard:** 
-> You do not need to download this repository or install heavy software to test the model. Training the PyTorch model and generating the CFD dataset requires significant computing power. 
-> 
-> Instead, I have deployed the trained AI model on a cloud server using a **FastAPI** microservice. You can test the real-time predictions directly in your browser:
-> **[saeidbahrami.com/AI-CFDLab.php](https://saeidbahrami.com/AI-CFDLab.php)**
-> 
-> *This repository serves as documentation of software architecture, physics logic, and AI deployment.*
+> You do not need to clone this repository or run local training to test the surrogate model. Dataset generation and PyTorch training are decoupled from inference, and the trained **Fourier Neural Operator (FNO-2D)** is served via a lightweight FastAPI microservice at **[saeidbahrami.com/AI-CFDLab](https://saeidbahrami.com/AI-CFDLab)**.
+>
+> This repository contains the 2D thermo-fluid numerical solver, parametric dataset generator, and FNO-2D training pipeline.
 
 ---
 
-## 1. Project Summary
+## 1. Overview
 
-Traditional CFD solvers are highly accurate but too slow for real-time decisions, such as Model Predictive Control (MPC) in smart buildings. 
-
-This project solves that problem. I connected a traditional fluid mechanics solver with a fast AI model called a **Fourier Neural Operator (FNO-2D)**. Built with **PyTorch** and served via **FastAPI**, this AI model instantly predicts the steady-state fluid velocity (Vx, Vy) and temperature (T) based on the room's boundary conditions.
+Numerical CFD solvers provide physical fidelity but remain computationally expensive for multi-query parametric sweeps and sensitivity analyses. This repository pairs a vectorized 2D laminar finite-difference Navier–Stokes/energy solver with a **Fourier Neural Operator (FNO-2D)** built in **PyTorch**. Once trained, the neural operator accelerates inference for coupled fluid-thermal analysis by orders of magnitude, predicting steady-state velocity ($V_x$, $V_y$) and temperature ($T$) fields directly from inlet boundary conditions.
 
 ```text
 +--------------------------+     +----------------------------+     +-------------------------------+
 |   Parametric CFD Solver  | --> |   PyTorch FNO-2D Pipeline  | --> | FastAPI CPU Cloud Microservice|
-| (Pure Vectorized Python) |     |  (L2 Spatial Loss & Modes) |     |    (Real-Time Inference UI)   |
+| (Pure Vectorized Python) |     |  (Relative L2 Loss, FNO)   |     |    (Live Browser Inference)   |
 +--------------------------+     +----------------------------+     +-------------------------------+
 ```
 
 ---
 
-## 2. Physics & Mathematics
- 
-To train the AI, I first wrote a custom 2D CFD solver to generate the data. The simulation models air and heat moving inside a 3.2m × 3.2m room on a 64 × 64 grid (Δx = Δy = 0.05m). The room has an air inlet, an exhaust, and a constant 37°C (310.15 K) heat source (representing a person or a machine).
+## 2. Physics & Numerical Formulation
 
-Governing Equations
-The fluid motion is governed by the incompressible Navier-Stokes equations coupled with heat transport using the Boussinesq approximation for natural convection:
+The training dataset is generated by a vectorized 2D laminar incompressible CFD solver modeling coupled momentum and heat transport inside a $3.2\,\text{m} \times 3.2\,\text{m}$ enclosure on a uniform $64 \times 64$ grid ($\Delta x = \Delta y = 0.05\,\text{m}$). The domain consists of a left-wall inlet, a right-wall exhaust outlet, and a bottom-mounted isothermal heat source at $37^\circ\text{C}$ ($310.15\,\text{K}$).
 
-Momentum Equations:
+### Governing Equations
 
-**Momentum Equations:**
+Fluid motion and heat transport follow the 2D laminar incompressible Navier–Stokes equations coupled with the energy equation under the Boussinesq approximation for buoyancy-driven convection:
 
-$$\frac{\partial \mathbf{u}}{\partial t} + (\mathbf{u} \cdot \nabla) \mathbf{u} = -\frac{1}{\rho}\nabla p + \nu \nabla^2 \mathbf{u} + \mathbf{g}\beta(T - T_{ref})$$
+**Momentum:**
 
-**Energy Equation:**
+$$\frac{\partial \mathbf{u}}{\partial t} + (\mathbf{u} \cdot \nabla) \mathbf{u} = -\frac{1}{\rho}\nabla p + \nu \nabla^2 \mathbf{u} + \mathbf{g}\beta(T - T_{\text{ref}})$$
+
+**Energy:**
 
 $$\frac{\partial T}{\partial t} + \mathbf{u} \cdot \nabla T = \alpha \nabla^2 T$$
 
-**Continuity (Incompressibility Constraint):**
+**Continuity:**
 
 $$\nabla \cdot \mathbf{u} = 0$$
 
-### Numerical Implementation (CFD Engine)
-- **Time Integration & Advection:** Explicit forward-Euler integration using 1st-order Upwind differencing for advective terms and 2nd-order Central Differencing for diffusive terms.
-- **Pressure-Velocity Coupling:** Modified Chorin's Projection Method with Rhie-Chow interpolation to prevent grid checkerboarding.
-- **Stability Control:** Adaptive time-stepping enforcing Courant-Friedrichs-Lewy ($\text{CFL} \le 0.45$) and Fourier diffusion limits.
+### Discretization & Stability
+
+* **Advection & Diffusion:** Explicit forward-Euler integration with 1st-order Upwind differencing for convective fluxes and 2nd-order Central Differencing for diffusive terms.
+* **Pressure-Velocity Coupling:** Chorin's projection method on a collocated grid with Rhie-Chow face-velocity interpolation to suppress pressure checkerboarding.
+* **Boundary Conditions:** No-slip walls, Dirichlet inlet velocity and temperature, isothermal obstacle source ($310.15\,\text{K}$), and zero-gradient outflow for velocity and temperature ($p = 0$ reference at the outlet).
+* **Time-Step Control:** Adaptive stepping enforcing both Courant–Friedrichs–Lewy ($\text{CFL} \le 0.45$) and explicit Fourier diffusion stability bounds.
 
 ---
 
-## 3. Scientific Machine Learning (SciML) Pipeline
+## 3. SciML Pipeline
 
-### Data Generation & Latin Hypercube Sampling (LHS)
-To train the AI, I needed a diverse dataset of different room conditions. I used **Latin Hypercube Sampling (LHS)** to create 500 unique boundary condition scenarios:
-* **Inlet Velocity:** 0.5 m/s to 3.0 m/s
-* **Inlet Temperature:** 288.15 K to 303.15 K
+### Parametric Dataset Generation (LHS)
 
-> **Why LHS?** 
-> In Scientific Machine Learning, the quality of the dataset is just as important as the neural network. Unlike standard random sampling (which can leave "blind spots") or grid sampling (which is computationally expensive), LHS is a statistical method that guarantees the entire physical space is sampled evenly. This ensures the AI learns the fluid behavior across all possible scenarios without wasting computing power on redundant data.
+Latin Hypercube Sampling (LHS) (`seed=42`) generates 500 steady-state boundary-condition scenarios spanning:
 
-### FNO Architecture & PyTorch TrainingData
-* **Normalization:** Raw inputs and fields are scaled to a $[0, 1]$ range using Min-Max scaling to ensure stable gradient descent, then split into an 80/20 train/test ratio.
-* **Spectral Modes & Channels:** The FNO model is configured with $16 \times 16$ Fourier modes to capture turbulent eddies and 64 hidden channels to resolve non-linear momentum-thermal cross-coupling.
- 
-* **Training Loop:** The network is trained for 100 epochs with a batch size of 16 using the Adam optimizer ($lr=1e^{-3}$).
-* **Hidden Channels:** Expanded to 64 channels to capture the non-linear relationship between temperature and velocity.
-* **Loss Function:** Integrated relative $L^2$ norm loss (LpLoss(d=2, p=2)) is used instead of standard MSE to preserve continuous physical field structures.
-* **HPC Memory Safety:** HPC Memory Safety: The training loop utilizes non_blocking=True for fast GPU transfers and set_to_none=True for gradients to eliminate VRAM memory leaks.
-* **Lightweight Export:** Saved the trained weights into a standard `.npz` file so they can run extremely fast on a simple CPU without memory leaks.
+* **Inlet Velocity ($V_{\text{in}}$):** $0.5\,\text{m/s}$ to $3.0\,\text{m/s}$
+* **Inlet Temperature ($T_{\text{in}}$):** $288.15\,\text{K}$ to $303.15\,\text{K}$
+
+Stratified LHS sampling covers each parameter marginal evenly across the operating domain without the clustering gaps of naive random sampling or the scaling cost of dense Cartesian grids.
+
+### FNO-2D Architecture & Training
+
+* **Data Splitting & Scaling:** Samples are split 80/20 into training and test subsets prior to preprocessing. Channel-wise Min-Max scaling to $[0, 1]$ is fitted strictly on the training split and applied consistently to both splits.
+* **Model Configuration:** FNO-2D with $16 \times 16$ Fourier modes (capturing global recirculation structures and steep momentum-thermal gradients) and 64 hidden channels for nonlinear velocity-temperature cross-coupling (`factorization=None`, `norm=None`).
+* **Optimization & Reproducibility:** Deterministic seeding (`seed=42`) across NumPy and PyTorch; trained for 100 epochs (batch size 16) with Adam ($\text{lr} = 10^{-3}$), restoring the checkpoint with minimum validation loss.
+* **Loss Function:** Relative $L^2$ operator loss (`LpLoss(d=2, p=2)`) to preserve spatial field structure across scales, with an automatic `MSELoss` fallback if `neuralop.losses` is unavailable.
+* **Memory Management:** Uses `non_blocking=True` host-to-device transfers, `optimizer.zero_grad(set_to_none=True)`, and CPU-side state-dict cloning during checkpointing.
+* **Portable Weight Export:** Trained weights are exported as C-contiguous arrays into a pickle-free compressed NumPy archive (`weights_real_v2.npz`) for lightweight CPU serving.
 
 ---
 
-## 4. Software Architecture & Cloud Microservice
+## 4. Inference Architecture
 
-The microservice backend (`app.py`) is engineered for production-grade reliability:
+The companion microservice ([HVAC_Surrogate_Project](https://github.com/Saeid-Bahrami/HVAC_Surrogate_Project)) decouples offline training from browser-facing inference:
 
-1. **Zero Cold-Start:** Model weights are loaded into RAM during application lifespan boot, ensuring $0\text{ms}$ startup lag on incoming requests.
-2. **Inference Acceleration:** Uses `@torch.inference_mode()` and vectorized tensor operations to eliminate autograd overhead.
-3. **Cross-Origin Security:** Fully configured CORS middleware supporting asynchronous communication with the interactive frontend.
+1. **Warm-Instance RAM Caching:** Model weights are pre-loaded into RAM during FastAPI lifespan startup for sub-second inference on active instances, paired with client-side idle pre-warming to mitigate on-demand instance wake-up latency.
+2. **CPU Inference Path:** Runs under `@torch.inference_mode()` with vectorized tensor operations to avoid autograd overhead.
+3. **CORS-Enabled API:** Asynchronous `POST /predict` endpoint returning $3 \times 64 \times 64$ field arrays directly to the HTML5 Canvas frontend.
 
 ```text
        [ Client / Browser UI ]
@@ -110,43 +104,40 @@ The microservice backend (`app.py`) is engineered for production-grade reliabili
     (POST /predict - Velocity & Temp)
                   |
                   v
-       [ FastAPI Microservice ]  <--- Pre-loaded PyTorch Model in RAM
+       [ FastAPI Microservice ]  <--- Pre-loaded FNO Model in RAM
                   |
     (Inference Output: 3x64x64 Array)
                   |
                   v
-       [ Real-time Field Render ]
+       [ Real-Time Field Render ]
 ```
-   ---
+
+---
 
 ## 5. Repository Structure
 
 ```text
-├── ⚙️ SciML-Thermo-Fluid/            # THE ENGINE: Single Source of Truth
-│   ├── generate_parametric_cfd.py 
-│   └── README.md  
-├── 📂 Archetypes/                    # THE DELIVERABLES: Micro-Projects & Live Deployments
-│   │
-│   ├──  HVAC_Surrogate_Project/      # Archetype: Neural surrogate for building energy MPC
-│   │   ├── app.py                    # Server-Side Inference: FastAPI REST endpoint for real-time FNO evaluation
-│   │   ├── Dockerfile                # Cloud Deployment: CPU-optimized Docker container (Render / Cloud-native)
-│   │   ├── requirements.txt          # Production dependencies (FastAPI, Uvicorn, PyTorch CPU, NumPy)
-│   │   ├── weights_real_v2.npz       # Pre-trained lightweight Fourier Neural Operator (FNO) weights
-│   │   └── README.md                 # Architecture documentation & Live API Endpoint link                # Container Deployment Configuration
+SciML-Thermo-Fluid/                 # Numerical Solver & FNO Training Pipeline
+├── generate_parametric_cfd.py      # Vectorized 2D laminar Navier-Stokes/energy LHS dataset generator
+├── train_fno.py                    # PyTorch FNO-2D training script & pickle-free .npz exporter
+└── README.md                       # Governing equations, numerical setup & training documentation
+
+Companion Deployment Repository:
+HVAC_Surrogate_Project/             # Cloud Inference Microservice
+├── app.py                          # FastAPI REST endpoint with RAM-cached inference
+├── Dockerfile                      # CPU-optimized container specification
+├── requirements.txt                # Pinned runtime dependencies
+├── weights_real_v2.npz             # Compressed FNO-2D weight archive
+└── README.md                       # Deployment notes & live inference link
 ```
 
 ---
 
 <div align="center">
-  <h3>📬 Academic Collaborations & Full-Time Research Roles</h3>
-  </div>
-  <div>
-  <p>My objective is to bridge advanced Computational Fluid Dynamics with strong engineering intuition, delivering creative and reproducible solutions for complex physical challenges.
-    
- I am actively open to full-time academic research positions and collaborative roles within high-impact grant projects.</p>
-</div>
-    <div align="center">
+  <h3>Academic Collaborations & Research</h3>
+  <p>Open to research collaborations in Computational Fluid Dynamics, Neural Operators, and Scientific Machine Learning.</p>
   <p>
-   • <a href="https://saeidbahrami.com"><b> Explore My CFD Portfolio & Lab </b></a> • <a href="mailto:mail@saeidbahrami.com"><b> Email Me </b></a>  
+    <a href="https://saeidbahrami.com"><b>CFD Portfolio & Web Lab</b></a>  | 
+    <a href="mailto:mail@saeidbahrami.com"><b>Email</b></a>
   </p>
 </div>
