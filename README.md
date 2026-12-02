@@ -123,6 +123,7 @@ github.com/Saeid-Bahrami/
 │   ├── train_fno.py                    # PyTorch FNO-2D training script & NumPy weight exporter
 │   ├── physics_audit.py                # Continuity and boundary-condition residual diagnostics
 │   ├── lid_driven_cavity_solver.py     # 2D Lid-Driven Cavity solver (Chorin projection)
+│   ├── notebooks/                      # Interactive SciML & CFD Book Colab notebooks
 │   └── README.md                       # Physics, numerical setup & training docs
 │
 └── HVAC_Surrogate_Project/             # Cloud Inference Microservice
