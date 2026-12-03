@@ -61,9 +61,9 @@ $$\nabla \cdot \mathbf{u} = 0$$
 
 ### Discretization & Stability
 
-* **Advection & Diffusion:** Explicit forward-Euler integration with 1st-order Upwind differencing for convective fluxes and 2nd-order Central Differencing for diffusive terms.
+* **Advection & Diffusion:** Explicit forward-Euler integration with 1st-order Upwind differencing for convective fluxes and 2nd-order Central Differencing for diffusive terms (formulated as a coarse-grid $64 \times 64$ surrogate benchmark stabilized by upwind numerical diffusion rather than turbulence-resolved DNS/LES).
 * **Pressure-Velocity Coupling:** Chorin's projection method on a collocated grid with Rhie-Chow face-velocity interpolation to suppress pressure checkerboarding.
-* **Boundary Conditions:** No-slip walls, Dirichlet inlet velocity and temperature, isothermal obstacle source ($310.15\,\text{K}$), and zero-gradient outflow for velocity and temperature ($p = 0$ reference at the outlet).
+* **Boundary Conditions:** No-slip isothermal outer walls ($293.15\,\text{K}$), Dirichlet inlet velocity and temperature, isothermal obstacle source ($310.15\,\text{K}$), and zero-gradient outflow for velocity and temperature ($p = 0$ reference at the outlet).
 * **Time-Step Control:** Adaptive stepping enforcing both Courant–Friedrichs–Lewy ($\text{CFL} \le 0.45$) and explicit Fourier diffusion stability bounds.
 
 ---
@@ -81,11 +81,13 @@ Stratified LHS sampling covers each parameter marginal evenly across the operati
 
 ### FNO-2D Architecture & Training
 
-* **Data Splitting & Scaling:** Samples are split 80/20 into training and test subsets prior to preprocessing. Channel-wise Min-Max scaling to $[0, 1]$ is fitted strictly on the training split and applied consistently to both splits.
-* **Model Configuration:** FNO-2D with $16 \times 16$ Fourier modes (capturing global recirculation structures and steep momentum-thermal gradients) and 64 hidden channels for nonlinear velocity-temperature cross-coupling (`factorization=None`, `norm=None`).
-* **Optimization & Reproducibility:** Deterministic seeding (`seed=42`) across NumPy and PyTorch; trained for 100 epochs (batch size 16) with Adam ($\text{lr} = 10^{-3}$), restoring the checkpoint with minimum validation loss.
-* **Loss Function:** Relative $L^2$ operator loss (`LpLoss(d=2, p=2)`) to preserve spatial field structure across scales, with an automatic `MSELoss` fallback if `neuralop.losses` is unavailable.
-* **Memory Management:** Uses `non_blocking=True` host-to-device transfers, `optimizer.zero_grad(set_to_none=True)`, and CPU-side state-dict cloning during checkpointing.
+* **Data Splitting & Input Conditioning:** Samples are deterministically shuffled (`seed=42`) and split 80/10/10 (`400 / 50 / 50`) into training, validation, and held-out test sets prior to preprocessing. Per-parameter and per-channel Min-Max bounds are fitted strictly on the training split (zero data leakage), and normalized inlet parameters ($V_{\text{in}}, T_{\text{in}} \in [0, 1]$) are broadcast uniformly across the $64 \times 64$ grid to prevent boundary-signal collapse.
+* **Model Configuration:** Dense FNO-2D (`neuraloperator==2.0.0`) with $16 \times 16$ Fourier modes and 64 hidden channels (`factorization=None`, `norm=None`) for coupled velocity-temperature prediction.
+* **Optimization & Checkpointing:** Trained for 150 epochs (batch size 16) using Adam ($\text{lr} = 10^{-3}$) with cosine annealing ($\eta_{\min} = 10^{-5}$) and relative $L^2$ operator loss (`LpLoss(d=2, p=2)`), restoring the checkpoint with minimum validation relative $L^2$ error (`0.04604`).
+* **Held-Out Test Performance ($N = 50$, Physical Units):**
+  * $V_x$: $\text{RMSE} = 0.0637\,\text{m/s}$ (Mean Rel-$L^2 = 13.86\%$)
+  * $V_y$: $\text{RMSE} = 0.0703\,\text{m/s}$ (Mean Rel-$L^2 = 18.61\%$)
+  * $T$: $\text{RMSE} = 0.9800\,\text{K}$ (Mean Rel-$L^2 = 0.29\%$)
 * **Portable Weight Export:** Trained weights are exported as C-contiguous arrays into a pickle-free compressed NumPy archive (`weights_real_v2.npz`) for lightweight CPU serving.
 
 ---
@@ -94,7 +96,7 @@ Stratified LHS sampling covers each parameter marginal evenly across the operati
 
 The companion microservice ([HVAC_Surrogate_Project](https://github.com/Saeid-Bahrami/HVAC_Surrogate_Project)) decouples offline training from browser-facing inference:
 
-1. **Warm-Instance RAM Caching:** Model weights are pre-loaded into RAM during FastAPI lifespan startup for sub-second inference on active instances, paired with client-side idle pre-warming to mitigate on-demand instance wake-up latency.
+1. **Warm-Instance RAM Caching:** Model weights are pre-loaded once into RAM during FastAPI lifespan startup for rapid CPU inference on active instances.
 2. **CPU Inference Path:** Runs under `@torch.inference_mode()` with vectorized tensor operations to avoid autograd overhead.
 3. **CORS-Enabled API:** Asynchronous `POST /predict` endpoint returning $3 \times 64 \times 64$ field arrays directly to the HTML5 Canvas frontend.
 
