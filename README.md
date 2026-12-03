@@ -118,20 +118,22 @@ The companion microservice ([HVAC_Surrogate_Project](https://github.com/Saeid-Ba
 
 ```text
 github.com/Saeid-Bahrami/
-├── SciML-Thermo-Fluid/                 # Numerical Solvers, Diagnostics & FNO Training Pipeline
-│   ├── generate_parametric_cfd.py      # 2D Navier-Stokes/energy solver & LHS generator
-│   ├── train_fno.py                    # PyTorch FNO-2D training script & NumPy weight exporter
-│   ├── physics_audit.py                # Continuity and boundary-condition residual diagnostics
-│   ├── lid_driven_cavity_solver.py     # 2D Lid-Driven Cavity solver (Chorin projection)
-│   ├── notebooks/                      # Interactive CFD & SciML Notes Colab notebooks
-│   └── README.md                       # Physics, numerical setup & training docs
+├── SciML-Thermo-Fluid/                             # Solvers, Diagnostics & FNO Pipeline
+│   ├── notebooks/                                  # Interactive CFD & SciML notebooks
+│   │   ├── phase3_1_autodiff_stretched_grid.ipynb  # 1D AD, stretched grids & PINNs
+│   │   └── phase3_2_pinns_to_fno.ipynb             # PINNs to FNO-1D (Burgers benchmark)
+│   ├── generate_parametric_cfd.py                  # 2D NS/energy solver & LHS generator
+│   ├── train_fno.py                                # PyTorch FNO-2D training & exporter
+│   ├── physics_audit.py                            # Continuity & BC residual diagnostics
+│   ├── lid_driven_cavity_solver.py                 # 2D cavity solver (Chorin projection)
+│   └── README.md                                   # Physics, numerics & training docs
 │
-└── HVAC_Surrogate_Project/             # Cloud Inference Microservice
-    ├── app.py                          # FastAPI REST endpoint for real-time FNO inference
-    ├── Dockerfile                      # CPU-optimized container specification
-    ├── requirements.txt                # Pinned runtime dependencies
-    ├── weights_real_v2.npz             # Compressed NumPy weight archive (pickle-free)
-    └── README.md                       # Deployment setup & live web interface link
+└── HVAC_Surrogate_Project/                         # Cloud Inference Microservice
+    ├── app.py                                      # FastAPI real-time FNO inference API
+    ├── Dockerfile                                  # CPU-optimized container spec
+    ├── requirements.txt                            # Pinned runtime dependencies
+    ├── weights_real_v2.npz                         # Compressed NumPy weights (no pickle)
+    └── README.md                                   # Deployment setup & live web link                           
 ```
 
 ---
